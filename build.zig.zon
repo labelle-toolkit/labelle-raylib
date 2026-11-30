@@ -2,7 +2,7 @@
     .fingerprint = 0xdfc7f2c55f51dc45,
     .name = .labelle_raylib,
     .version = "0.3.1",
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         // GamepadEvent / GamepadDescription contract consumed by
         // src/input.zig (pollGamepadEvents / describeGamepads), plus — on
@@ -25,8 +25,8 @@
             .hash = "labelle_sdl_gamepad-0.1.0-zOpuDcSwAABZaICKS4AEVvghHnZSNDyls-wzdnYc6cLQ",
         },
         .@"raylib-zig" = .{
-            .url = "git+https://github.com/raylib-zig/raylib-zig#f25c5173b4c40ef53c7ccf6d8d51ead0892f9f22",
-            .hash = "raylib_zig-6.0.0-KE8REDJ4BQBu7lKwYNt6R4j5ywPeS37zqW6zrtjCcRwH",
+            .url = "git+https://github.com/raylib-zig/raylib-zig#28bbe30112f605da918db00eff53a75ce1aa9180",
+            .hash = "raylib_zig-6.2.0-KE8RELGmBQDX1v1DqBN57pNxJ-b-MIa1S-M7NXT9Eplr",
         },
         // Shared multi-format CPU decoder (issue #391). The raylib backend
         // pulls ONLY the `labelle-audio-decode` module (pure-Zig WAV +

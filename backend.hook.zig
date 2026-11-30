@@ -57,7 +57,7 @@ pub const HookContext = struct {
     root_module: *std.Build.Module,
     root_artifact: *std.Build.Step.Compile,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     platform: Platform,
     ios_sdk_path: ?[]const u8,
     android_target_sdk: ?u32,
@@ -91,10 +91,10 @@ pub const wasm_use_glfw_arg = "-sUSE_GLFW=3";
 pub const wasm_asyncify_arg = "-sASYNCIFY";
 
 /// Options for `emLinkStep` — the subset of raylib-zig's emcc options the wasm
-/// residual sets. Uses only `std.Build`/`std.builtin` types so the hook stays
+/// residual sets. Uses only `std.Build`/`std.lang` types so the hook stays
 /// provider-import-free.
 pub const EmLinkOptions = struct {
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     /// The Zig code compiled to a static lib that emcc links into the module.
     lib_main: *std.Build.Step.Compile,
     /// The raylib C archive (`backend_dep.artifact("raylib")`) — passed to emcc
@@ -129,18 +129,45 @@ fn emToolPath(
     return .dep;
 }
 
+// ── Configure-time host lookups under Zig 0.17 ─────────────────────────────
+//
+// `zig build` now caches the result of running build(): the configure cache
+// key is the `-D` options and the target. The environment is NOT in it, and
+// neither is any file build() looks at unless it is declared
+// (`b.dependOnFileMetadata` and friends). The declared forms fail the
+// configure with `FileSystemFailure` when the path does not exist, so they
+// cannot back an "is it there?" probe, and there is no declaration for an
+// environment variable at all. Every lookup below therefore poisons the
+// configure cache: build() then runs on each `zig build`, as it did on 0.16,
+// instead of replaying a graph decided under another environment. (Same
+// design as labelle-bgfx's hook.)
+
+/// An environment variable the configure logic branches on.
+fn configureEnv(b: *std.Build, key: []const u8) ?[]const u8 {
+    b.graph.poisonCache();
+    return b.graph.environ_map.get(key);
+}
+
+/// Whether a host path exists, asked at configure time.
+fn configurePathExists(b: *std.Build, path: []const u8) bool {
+    b.graph.poisonCache();
+    return if (std.Io.Dir.cwd().access(b.graph.io, path, .{})) |_| true else |_| false;
+}
+
+/// The filesystem `emToolPath` probes in a real build (configure time).
+const BuildFs = struct {
+    b: *std.Build,
+    fn exists(self: @This(), path: []const u8) bool {
+        return configurePathExists(self.b, path);
+    }
+};
+
 /// Path to an emscripten tool (e.g. `emcc`). Prefer a complete externally
 /// managed emsdk, then fall back to the resolved emsdk dependency.
 fn emTool(b: *std.Build, emsdk: *std.Build.Dependency, tool: []const u8) std.Build.LazyPath {
-    const BuildFs = struct {
-        b: *std.Build,
-        fn exists(self: @This(), path: []const u8) bool {
-            return if (std.Io.Dir.cwd().access(self.b.graph.io, path, .{})) |_| true else |_| false;
-        }
-    };
-    const actual_tool = if (builtin.os.tag == .windows) b.fmt("{s}.bat", .{tool}) else tool;
-    switch (emToolPath(b.allocator, b.graph.environ_map.get("EMSDK"), actual_tool, BuildFs{ .b = b })) {
-        .managed => |path| return .{ .cwd_relative = path },
+    const actual_tool = if (builtin.target.os.tag == .windows) b.fmt("{s}.bat", .{tool}) else tool;
+    switch (emToolPath(b.allocator, configureEnv(b, "EMSDK"), actual_tool, BuildFs{ .b = b })) {
+        .managed => |path| return b.graph.cwdRelativePath(path),
         .dep => return emsdk.path(b.fmt("upstream/emscripten/{s}", .{actual_tool})),
     }
 }
@@ -151,27 +178,26 @@ fn emTool(b: *std.Build, emsdk: *std.Build.Dependency, tool: []const u8) std.Bui
 /// under `web/`. Returns the install step so the caller can wire it into
 /// `b.getInstallStep()` + the run step.
 pub fn emLinkStep(b: *std.Build, options: EmLinkOptions) *std.Build.Step.InstallDir {
-    // Pass emcc as a LazyPath via addFileArg so the emsdk path resolves lazily at
-    // step-execution time — NOT eagerly at build-configuration time. Calling
-    // `.getPath(b)` here would force resolution during configure and break lazy
-    // evaluation. `Run.create` + `addFileArg` is the lazy-safe form; the step name
-    // "emcc" also hides the resolved path in the log.
+    // Pass emcc as a LazyPath argument so the emsdk path resolves at
+    // step-execution time, not at build-configuration time (Zig 0.17 has no
+    // configure-time `LazyPath.getPath` at all). The step name "emcc" also
+    // hides the resolved path in the log.
     const emcc = std.Build.Step.Run.create(b, "emcc");
-    emcc.addFileArg(emTool(b, options.emsdk, "emcc"));
-    if (options.optimize == .Debug) {
+    emcc.addFileArg2(emTool(b, options.emsdk, "emcc"), .{});
+    if (options.optimize == .debug) {
         emcc.addArgs(&.{ "-Og", "-sSAFE_HEAP=1", "-sSTACK_OVERFLOW_CHECK=1" });
     } else {
         // Non-Debug: optimize. Emscripten DEFAULTS assertions off (ASSERTIONS=0)
-        // in optimized (-O1+) builds, so keeping them for ReleaseSafe (a safety
+        // in optimized (-O1+) builds, so keeping them for `.safe` (a safety
         // build) requires setting -sASSERTIONS=1 EXPLICITLY — merely omitting
-        // -sASSERTIONS=0 would still leave them off. ReleaseFast/ReleaseSmall
+        // -sASSERTIONS=0 would still leave them off. `.fast`/`.small`
         // disable them for the fastest/smallest builds.
-        if (options.optimize == .ReleaseSafe) {
+        if (options.optimize == .safe) {
             emcc.addArg("-sASSERTIONS=1");
         } else {
             emcc.addArg("-sASSERTIONS=0");
         }
-        if (options.optimize == .ReleaseSmall) {
+        if (options.optimize == .small) {
             emcc.addArg("-Oz");
         } else {
             emcc.addArg("-O3");
@@ -185,10 +211,10 @@ pub fn emLinkStep(b: *std.Build, options: EmLinkOptions) *std.Build.Step.Install
     emcc.addArg(wasm_stack_size_arg);
 
     // The main lib + the raylib C archive, then every remaining static-lib dep.
-    emcc.addArtifactArg(options.lib_main);
-    emcc.addArtifactArg(options.lib_backend);
+    emcc.addArtifactArg2(options.lib_main, .{});
+    emcc.addArtifactArg2(options.lib_backend, .{});
     emcc.addArg("-o");
-    const out_file = emcc.addOutputFileArg(b.fmt("{s}.html", .{options.lib_main.name}));
+    const out_file = emcc.addOutputFileArg2(b.fmt("{s}.html", .{options.lib_main.name}), .{});
 
     // emcc emits 3 files (.html/.wasm/.js) into out_file's dir → install to web/.
     const install = b.addInstallDirectory(.{
@@ -239,7 +265,7 @@ pub fn post_wire(b: *std.Build, ctx: HookContext) void {
 // When this file is compiled as a test target (e.g. in the assembler's build.zig)
 // the compiler ALSO typechecks `post_wire`/`emLinkStep` against the real
 // `std.Build` API — a compile-level gate that a residual API call
-// (addFileArg/addArtifactArg/addInstallDirectory/…) stays valid. The pure tests
+// (addFileArg2/addArtifactArg2/addInstallDirectory/…) stays valid. The pure tests
 // below assert the residual DECISIONS (the raylib web emcc args) without a live
 // `*std.Build`.
 // ============================================================================

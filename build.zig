@@ -18,10 +18,18 @@ fn targetIsDesktop(t: std.Target) bool {
 /// macOS Homebrew SDL2 library path for a NATIVE macOS host build (Zig does
 /// not search Homebrew by default). Returns null when cross-compiling or on
 /// Linux/Windows (system search resolves SDL2). No include path is needed.
-fn sdlLibPath(target_os: std.Target.Os.Tag, host_os: std.Target.Os.Tag) ?[]const u8 {
+///
+/// The probe looks at the host at configure time. Zig 0.17 caches the
+/// configure result keyed on the `-D` options and the target only, and a
+/// declared file dependency fails the configure when the path is missing, so
+/// the probe poisons the configure cache instead (build() then runs on every
+/// `zig build`, as it did on 0.16). Nothing is probed, and nothing poisoned,
+/// off a native macOS build.
+fn sdlLibPath(b: *std.Build, target_os: std.Target.Os.Tag, host_os: std.Target.Os.Tag) ?[]const u8 {
     if (target_os != .macos or host_os != .macos) return null;
-    if (dirExists("/opt/homebrew/lib")) return "/opt/homebrew/lib";
-    if (dirExists("/usr/local/lib")) return "/usr/local/lib";
+    b.graph.poisonCache();
+    if (dirExists(b, "/opt/homebrew/lib")) return "/opt/homebrew/lib";
+    if (dirExists(b, "/usr/local/lib")) return "/usr/local/lib";
     return null;
 }
 
@@ -34,11 +42,8 @@ fn targetUsesCoreGamepad(t: std.Target) bool {
     return t.os.tag == .linux;
 }
 
-fn dirExists(path: []const u8) bool {
-    var threaded = std.Io.Threaded.init(std.heap.page_allocator, .{});
-    defer threaded.deinit();
-    const io = threaded.io();
-    std.Io.Dir.accessAbsolute(io, path, .{}) catch return false;
+fn dirExists(b: *std.Build, path: []const u8) bool {
+    std.Io.Dir.accessAbsolute(b.graph.io, path, .{}) catch return false;
     return true;
 }
 
@@ -156,9 +161,9 @@ pub fn build(b: *std.Build) void {
     // plumb the emsdk sysroot include path. Gated on `.emscripten`
     // so the desktop / mobile / iOS builds remain untouched.
     if (target.result.os.tag == .emscripten) {
-        if (b.lazyDependency("emsdk", .{})) |emsdk_dep| {
+        if (b.dependencyLazy("emsdk", .{})) |emsdk_dep| {
             gfx_mod.addSystemIncludePath(emsdk_dep.path("upstream/emscripten/cache/sysroot/include"));
-        }
+        } else |_| {}
     }
 
     // ── Input backend module ────────────────────────────────────────
@@ -177,13 +182,13 @@ pub fn build(b: *std.Build) void {
     // gates every SDL `extern` behind a comptime desktop check, so
     // Android/iOS/wasm builds reference no SDL symbols and must pull no SDL.
     // When opted out (`gamepad_enabled = false`) NO SDL is linked on any target.
-    // No `@cImport`/include path is needed (the source uses `extern fn`); only
+    // No C header/include path is needed (the source uses `extern fn`); only
     // the link + (on macOS Homebrew) the library path matters. raylib's render
     // backend does NOT itself link SDL, so this is the only SDL on the line.
     if (gamepad_enabled and targetIsDesktop(target.result) and !targetUsesCoreGamepad(target.result)) {
         input_mod.link_libc = true;
-        if (sdlLibPath(target.result.os.tag, builtin.target.os.tag)) |p| {
-            input_mod.addLibraryPath(.{ .cwd_relative = p });
+        if (sdlLibPath(b, target.result.os.tag, builtin.target.os.tag)) |p| {
+            input_mod.addLibraryPath(b.graph.cwdRelativePath(p));
         }
         // Windows: Zig has no default SDL2 search path for the MinGW
         // (`windows-gnu`) toolchain, so honor `LABELLE_SDL2_LIB` — the dir
@@ -340,8 +345,8 @@ pub fn build(b: *std.Build) void {
     // Linux hosts (core route: libc only, for std.DynLib's dlopen).
     if (host_uses_sdl) {
         input_host_mod.link_libc = true;
-        if (sdlLibPath(host_target.result.os.tag, builtin.target.os.tag)) |p| {
-            input_host_mod.addLibraryPath(.{ .cwd_relative = p });
+        if (sdlLibPath(b, host_target.result.os.tag, builtin.target.os.tag)) |p| {
+            input_host_mod.addLibraryPath(b.graph.cwdRelativePath(p));
         }
         sdl2_link.link(b, input_host_mod, .{ .honor_env = host_target.result.os.tag == .windows and builtin.target.os.tag == .windows });
     } else if (gamepad_enabled and targetUsesCoreGamepad(host_target.result)) {
