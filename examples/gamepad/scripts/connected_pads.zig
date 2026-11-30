@@ -20,12 +20,12 @@ const Entry = struct {
     // (name_len ≤ NAME_CAP) is always in bounds for the `[:0]` slice in `nameFor`.
     // A plain [NAME_CAP]u8 panicked (safe) / was UB (ReleaseFast) on a device
     // name that exactly filled it — the sentinel read `name[NAME_CAP]` off the end.
-    name: [NAME_CAP + 1]u8 = [_]u8{0} ** (NAME_CAP + 1),
+    name: [NAME_CAP + 1]u8 = @splat(0),
     name_len: usize = 0,
     type_hint: [:0]const u8 = "unknown",
 };
 
-var entries: [MAX_GAMEPADS]Entry = [_]Entry{.{}} ** MAX_GAMEPADS;
+var entries: [MAX_GAMEPADS]Entry = @splat(.{});
 
 /// Record a connect: store the device name + type hint for `id`.
 pub fn record(id: u32, name: []const u8, type_hint: [:0]const u8) void {

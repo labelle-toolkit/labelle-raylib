@@ -31,8 +31,8 @@ const slot_alloc = @import("slot_alloc.zig");
 const MAX_SOUNDS = 256;
 const MAX_MUSIC = 32;
 
-var sounds: [MAX_SOUNDS]?rl.Sound = [_]?rl.Sound{null} ** MAX_SOUNDS;
-var music: [MAX_MUSIC]?rl.Music = [_]?rl.Music{null} ** MAX_MUSIC;
+var sounds: [MAX_SOUNDS]?rl.Sound = @splat(null);
+var music: [MAX_MUSIC]?rl.Music = @splat(null);
 var next_sound_id: u32 = 1;
 var next_music_id: u32 = 1;
 
@@ -271,7 +271,7 @@ pub const Sound = extern struct {
 /// references (same trick the engine's `SoundId` uses on the public
 /// side, hoisted here so callers that hold a `Sound` value across
 /// an unload + re-upload don't accidentally tear down the new sound).
-var sound_generations: [MAX_SOUNDS]u32 = [_]u32{0} ** MAX_SOUNDS;
+var sound_generations: [MAX_SOUNDS]u32 = @splat(0);
 
 /// Pure CPU decode — worker-thread safe. Forwards to the shared
 /// `labelle-audio-decode` module (issue #391):

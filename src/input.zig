@@ -206,7 +206,7 @@ pub fn deinitGamepad() void {
 // rl.isGamepadAvailable() each frame. We keep the previous availability
 // snapshot module-level and edge-detect connect/disconnect transitions.
 
-var prev_available: [MAX_GAMEPADS]bool = [_]bool{false} ** MAX_GAMEPADS;
+var prev_available: [MAX_GAMEPADS]bool = @splat(false);
 
 /// Best-guess vendor family from raylib's gamepad name string. raylib does
 /// not expose a stable GUID, so glyph selection has to lean on the name.
