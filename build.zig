@@ -2,6 +2,30 @@ const std = @import("std");
 const builtin = @import("builtin");
 // SDL2 link + the one-line "SDL2 not found" failure (labelle-cli#471 S2).
 const sdl2_link = @import("sdl2_link.zig");
+// C header -> Zig bindings. Zig 0.17 removed `@cImport`; translate-c is the
+// `translate_c` package now (Aro-based), driven from the build graph.
+const Translator = @import("translate_c").Translator;
+
+/// `stb_truetype_c`: stb_truetype's declarations, imported by `src/gfx.zig`
+/// (the implementation is the `stb_truetype_impl.c` TU). This is what
+/// `@cImport(@cInclude("stb_truetype.h"))` did inside gfx.zig before Zig 0.17.
+/// Without `STB_TRUETYPE_IMPLEMENTATION` the header includes no libc header,
+/// so the translation needs no sysroot on any target (wasm included).
+fn addStbTruetypeBindings(
+    b: *std.Build,
+    mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) void {
+    const t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .name = "stb_truetype_c",
+        .c_source_file = b.path("src/stb_truetype.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    t.addIncludePath(b.path("src"));
+    mod.addImport("stb_truetype_c", t.mod);
+}
 
 /// True when `t` is a native desktop OS (matches the shared source's comptime
 /// `is_desktop`): only there are the SDL `extern`s referenced and SDL must be
@@ -153,6 +177,7 @@ pub fn build(b: *std.Build) void {
     // single-header C lib — separate `_impl.c` translation unit
     // defines the implementation macro before including the header.
     gfx_mod.addCSourceFile(.{ .file = b.path("src/stb_truetype_impl.c"), .flags = &.{} });
+    addStbTruetypeBindings(b, gfx_mod, target, optimize);
 
     // When cross-compiling to wasm32-emscripten the C compile of
     // `stb_truetype_impl.c` cannot find `<stdlib.h>` because Zig does
@@ -314,6 +339,7 @@ pub fn build(b: *std.Build) void {
     gfx_host_mod.addImport("raylib", raylib_host_mod);
     gfx_host_mod.addIncludePath(b.path("src"));
     gfx_host_mod.addCSourceFile(.{ .file = b.path("src/stb_truetype_impl.c"), .flags = &.{} });
+    addStbTruetypeBindings(b, gfx_host_mod, host_target, optimize);
 
     // input.zig imports raylib + labelle-core, so its host-native test binary
     // links raylib's C artifact and the host frameworks. Both `test` and the

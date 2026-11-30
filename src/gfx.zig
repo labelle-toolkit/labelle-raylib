@@ -382,9 +382,9 @@ pub fn worldToScreen(pos: Vector2, camera: Camera2D) Vector2 {
 // "FontAtlas")`, so declaring these as top-level `pub` opts this backend
 // in to the font traits.
 
-const stbtt = @cImport({
-    @cInclude("stb_truetype.h");
-});
+// stb_truetype's declarations, translated from `stb_truetype.h` by build.zig
+// (`addStbTruetypeBindings`; Zig 0.17 removed `@cImport`).
+const stbtt = @import("stb_truetype_c");
 
 pub const CodepointRange = extern struct {
     first: u32,
