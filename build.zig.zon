@@ -22,8 +22,8 @@
         // convention for a narrow shared dep that should not be a separate
         // repo. Routes desktop gamepad state/hotplug through one SDL copy.
         .labelle_sdl_gamepad = .{
-            .url = "https://github.com/labelle-toolkit/labelle-sdl-gamepad/archive/refs/tags/v0.1.0.tar.gz",
-            .hash = "labelle_sdl_gamepad-0.1.0-zOpuDcSwAABZaICKS4AEVvghHnZSNDyls-wzdnYc6cLQ",
+            .url = "https://github.com/labelle-toolkit/labelle-sdl-gamepad/archive/refs/tags/v0.2.0.tar.gz",
+            .hash = "labelle_sdl_gamepad-0.2.0-zOpuDYGyAABiBcOXYIlpLD4UO4zBZN7tokRxKKzziwgG",
         },
         .@"raylib-zig" = .{
             .url = "git+https://github.com/raylib-zig/raylib-zig#28bbe30112f605da918db00eff53a75ce1aa9180",
