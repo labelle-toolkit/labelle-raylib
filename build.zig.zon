@@ -11,9 +11,10 @@
         // which landed in v1.16.0; v1.15.0 was detection-only).
         // v1.22.0 (ecosystem-hardening #453) adds the `*_CONTRACT_VERSION`
         // consts the backend's `targets_*_contract` decls are matched against.
+        // v3.0.0 is the first core release for Zig 0.17.1.
         .@"labelle-core" = .{
-            .url = "https://github.com/labelle-toolkit/labelle-core/archive/refs/tags/v1.26.0.tar.gz",
-            .hash = "labelle_core-1.26.0-OauRcDwJBwDfNc5x2S_FBwPrTztNUb_8Ie4HSq8XUoAM",
+            .url = "https://github.com/labelle-toolkit/labelle-core/archive/refs/tags/v3.0.0.tar.gz",
+            .hash = "labelle_core-3.0.0-OauRcEe0BwC1BFH2V78iHixmFD8WIoyqWA_-DlkjsXIO",
         },
         // Shared windowless-SDL desktop gamepad source (core#28). In-tree
         // sub-package consumed by BOTH the raylib and sokol desktop backends
