@@ -57,18 +57,18 @@ const ACTIVE = ig.ImVec4{ .x = 0.30, .y = 0.95, .z = 0.45, .w = 1.0 }; // green 
 const IDLE = ig.ImVec4{ .x = 0.45, .y = 0.45, .z = 0.50, .w = 1.0 }; // grey — released
 
 fn down(game: anytype, id: u32, b: Btn) bool {
-    return game.isGamepadButtonDown(id, @enumFromInt(@intFromEnum(b)));
+    return game.isGamepadButtonDown(id, @fromBackingInt(@intCast(@backingInt(b))));
 }
 
 /// One-frame press EDGE (`isGamepadButtonPressed`) — true only on the frame the
 /// button transitions down, unlike the held `down` above. Kept distinct so the
 /// HUD exercises both forwarders.
 fn pressed(game: anytype, id: u32, b: Btn) bool {
-    return game.isGamepadButtonPressed(id, @enumFromInt(@intFromEnum(b)));
+    return game.isGamepadButtonPressed(id, @fromBackingInt(@intCast(@backingInt(b))));
 }
 
 fn axis(game: anytype, id: u32, a: Axis) f32 {
-    return game.getGamepadAxisValue(id, @enumFromInt(@intFromEnum(a)));
+    return game.getGamepadAxisValue(id, @fromBackingInt(@intCast(@backingInt(a))));
 }
 
 /// One labelled button cell, coloured by its current pressed state.
