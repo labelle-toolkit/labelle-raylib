@@ -71,6 +71,10 @@ fn dirExists(b: *std.Build, path: []const u8) bool {
     return true;
 }
 
+/// raylib `config.h` overrides (space-separated `-D` flags), shared by the
+/// target and host raylib instances. See the comment at the first use.
+const raylib_config: []const u8 = "-DSUPPORT_FILEFORMAT_OGG=0 -DSUPPORT_FILEFORMAT_MP3=0";
+
 /// Re-export raylib-zig's emsdk helpers so consumers (generated build.zig) can
 /// use emccStep / emrunStep for WASM builds without a direct raylib-zig dep.
 pub const emsdk = @import("raylib-zig").emsdk;
@@ -109,10 +113,18 @@ pub fn build(b: *std.Build) void {
     // The residual gap is legacy path-based *OGG* file loading, which raudio can
     // no longer decode; the asset catalog still loads OGG via the shared decoder.
     // See the loader notes in `src/audio.zig`. (Review: coderabbitai, #393.)
+    //
+    // MP3 is disabled for the same reason as OGG, from labelle-audio 0.6.0 on:
+    // that release added MP3 decode, so `labelle-audio-decode` now compiles its
+    // own `dr_mp3` TU, and raudio's embedded copy defines the same 23 external
+    // `drmp3_*` symbols (`duplicate symbol definition: _drmp3_init_memory`, …,
+    // as soon as a game pulls `raudio.o`). labelle-audio 0.6.0 is also the
+    // first line that builds on Zig 0.17, so the two arrive together. With the
+    // older 0.4.x decoder the flag only drops raudio's path-based MP3 loading.
     const raylib_dep = b.dependency("raylib-zig", .{
         .target = target,
         .optimize = optimize,
-        .config = @as([]const u8, "-DSUPPORT_FILEFORMAT_OGG=0"),
+        .config = raylib_config,
     });
 
     const raylib_mod = raylib_dep.module("raylib");
@@ -310,7 +322,7 @@ pub fn build(b: *std.Build) void {
     const raylib_host_dep = b.dependency("raylib-zig", .{
         .target = host_target,
         .optimize = optimize,
-        .config = @as([]const u8, "-DSUPPORT_FILEFORMAT_OGG=0"),
+        .config = raylib_config,
     });
     const raylib_host_mod = raylib_host_dep.module("raylib");
     const raylib_host_artifact = raylib_host_dep.artifact("raylib");

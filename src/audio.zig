@@ -56,7 +56,9 @@ fn ensureAudioDevice() void {
 /// module (see `build.zig`). WAV is unaffected and works here. A `.ogg` path
 /// will fail to decode and return `0` — load OGG through the asset catalog
 /// (`loadSoundFromMemory` / declared `.sound` resources), which decodes OGG via
-/// the shared decoder, not raudio.
+/// the shared decoder, not raudio. The same holds for `.mp3` (raudio's
+/// `dr_mp3` is disabled too: the shared decoder carries its own from
+/// labelle-audio 0.6.0 on).
 pub fn loadSound(path: [:0]const u8) u32 {
     ensureAudioDevice();
     // raylib-zig's `loadSound` runs raylib's own "did the load succeed?"
@@ -376,7 +378,9 @@ test "decodeAudio rejects empty data" {
 test "decodeAudio rejects unknown file_type" {
     const fake = "anything";
     try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("flac", fake, testing.allocator));
-    try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("mp3", fake, testing.allocator));
+    // Not "mp3": whether the shared decoder handles it depends on the
+    // labelle-audio version (MP3 decode landed in 0.6.0).
+    try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("aiff", fake, testing.allocator));
 }
 
 test "decodeAudio surfaces a parse error on garbage wav input" {
