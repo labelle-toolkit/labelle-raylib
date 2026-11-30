@@ -77,6 +77,22 @@ const raylib_config: []const u8 = "-DSUPPORT_FILEFORMAT_OGG=0 -DSUPPORT_FILEFORM
 
 /// Re-export raylib-zig's emsdk helpers so consumers (generated build.zig) can
 /// use emccStep / emrunStep for WASM builds without a direct raylib-zig dep.
+///
+/// raylib-zig 6.2.0 changed these helpers (they now live in raylib's own
+/// build.zig, without zemscripten), so callers written against 6.0.0 must
+/// follow:
+///   - `emccStep(b, raylib, wasm, opts) *Step` is now
+///     `emccStep(b, src_paths, compile_steps, opts) !*Step`: a slice of extra
+///     source LazyPaths, a slice of Compile steps (`&.{ raylib, wasm }`), and
+///     `EmccStepOptions` with required `out_file_name` and `install_dir` next
+///     to `optimize` / `flags` / `settings`;
+///   - `emrunStep(b, html_path, args)` takes a `LazyPath` and returns `!*Step`;
+///   - `emsdk.shell(raylib_dep)` is gone (`raylib_dep.path("src/shell.html")`);
+///   - `emccDefaultFlags` / `emccDefaultSettings` return raylib's own
+///     `EmccFlags` / `EmccSettings` (still `StringHashMap`s);
+///   - the helpers resolve emsdk with `b.dependencyLazy("emsdk", .{})` on the
+///     CALLER's builder, so the calling package must declare `emsdk` itself.
+/// `backend.hook.zig` (manifest v2) does not use them.
 pub const emsdk = @import("raylib-zig").emsdk;
 
 pub fn build(b: *std.Build) void {
