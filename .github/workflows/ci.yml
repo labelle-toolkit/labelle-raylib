@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
       - name: Install raylib system deps
         run: |
           sudo apt-get update
@@ -74,7 +74,7 @@ jobs:
 
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
 
       - name: Install raylib system deps
         run: |
@@ -161,7 +161,7 @@ jobs:
 
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
 
       - name: Install raylib system deps
         run: |
@@ -224,7 +224,7 @@ jobs:
           persist-credentials: false
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
       - name: Provision SDL2 (MinGW devel) for the "present" scenario
         run: |
           set -euo pipefail
