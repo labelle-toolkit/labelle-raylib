@@ -37,7 +37,7 @@
     .backend_package = .{
         .name = "raylib",
         .repo = "local:../..",
-        .version = "0.3.0",
+        .version = "0.4.0",
     },
     .y_axis = .up,
     .ecs = .mock,
