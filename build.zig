@@ -135,8 +135,8 @@ pub fn build(b: *std.Build) void {
     // own `dr_mp3` TU, and raudio's embedded copy defines the same 23 external
     // `drmp3_*` symbols (`duplicate symbol definition: _drmp3_init_memory`, …,
     // as soon as a game pulls `raudio.o`). labelle-audio 0.6.0 is also the
-    // first line that builds on Zig 0.17, so the two arrive together. With the
-    // older 0.4.x decoder the flag only drops raudio's path-based MP3 loading.
+    // first line that builds on Zig 0.17, so the two arrive together (the pin
+    // is v0.7.0).
     const raylib_dep = b.dependency("raylib-zig", .{
         .target = target,
         .optimize = optimize,

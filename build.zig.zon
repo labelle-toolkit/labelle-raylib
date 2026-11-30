@@ -31,13 +31,15 @@
         },
         // Shared multi-format CPU decoder (issue #391). The raylib backend
         // pulls ONLY the `labelle-audio-decode` module (pure-Zig WAV +
-        // stb_vorbis OGG) — it does NOT use labelle-audio's mixer (raylib drives
+        // stb_vorbis OGG + dr_mp3 MP3, the last from labelle-audio 0.6.0 on —
+        // which is why build.zig turns raudio's own MP3 decoder off) — it does
+        // NOT use labelle-audio's mixer (raylib drives
         // its own audio device), so the `wav.zig` two-module conflict the sokol
         // backend has to dodge does not arise here. Replaces this backend's own
         // dr_wav + stb_vorbis copies.
         .labelle_audio = .{
-            .url = "https://github.com/labelle-toolkit/labelle-audio/archive/refs/tags/v0.4.2.tar.gz",
-            .hash = "labelle_audio-0.4.2-QQRmYPTbBABcweqfq5lBsZsOS6Z4EnQ0qDXdESuITDrz",
+            .url = "https://github.com/labelle-toolkit/labelle-audio/archive/refs/tags/v0.7.0.tar.gz",
+            .hash = "labelle_audio-0.7.0-QQRmYELHCACiVWPzRkz1YHi_w9PKmMko3J6pHmUMXnzh",
         },
         .emsdk = .{
             .url = "git+https://github.com/emscripten-core/emsdk?ref=4.0.9#3bcf1dcd01f040f370e10fe673a092d9ed79ebb5",
