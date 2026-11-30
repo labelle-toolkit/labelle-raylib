@@ -59,14 +59,9 @@ fn ensureAudioDevice() void {
 /// the shared decoder, not raudio.
 pub fn loadSound(path: [:0]const u8) u32 {
     ensureAudioDevice();
-    const snd = rl.loadSound(path);
-    // `snd.stream.buffer` is `*rAudioBuffer` (non-optional) in
-    // raylib-zig 5.6.0-dev, so a `== null` check fails to typecheck.
-    // The canonical raylib API for "did the load succeed?" is
-    // `IsSoundValid` (returns false when stream + sample data are
-    // uninitialised, which is what raylib's C code does on failure).
-    // Surfaced during labelle-assembler#112 review.
-    if (!rl.isSoundValid(snd)) return 0;
+    // raylib-zig's `loadSound` runs raylib's own "did the load succeed?"
+    // check (`IsSoundValid`) and returns `error.LoadSound` when it fails.
+    const snd = rl.loadSound(path) catch return 0;
     const id = slot_alloc.findFreeSlot(rl.Sound, &sounds, next_sound_id) orelse {
         rl.unloadSound(snd);
         return 0;
@@ -134,10 +129,8 @@ pub fn setSoundVolume(id: u32, volume: f32) void {
 /// a stream), so OGG background music on raylib is currently unsupported.
 pub fn loadMusic(path: [:0]const u8) u32 {
     ensureAudioDevice();
-    const mus = rl.loadMusicStream(path);
-    // See `loadSound` above: `mus.stream.buffer` is now non-optional
-    // in raylib-zig 5.6.0-dev. Use the canonical `IsMusicValid`.
-    if (!rl.isMusicValid(mus)) return 0;
+    // See `loadSound` above: `error.LoadMusic` is raylib's `IsMusicValid`.
+    const mus = rl.loadMusicStream(path) catch return 0;
     const id = slot_alloc.findFreeSlot(rl.Music, &music, next_music_id) orelse {
         rl.unloadMusicStream(mus);
         return 0;
