@@ -7,9 +7,11 @@ Loop-style. Desktop (raylib-zig) + WASM (emscripten). Desktop gamepad via the sh
 ## Use it
 ```zig
 .backend = .raylib,
-.backend_package = .{ .name = "raylib", .repo = "github.com/labelle-toolkit/labelle-raylib", .version = "0.1.0" },
+.backend_package = .{ .name = "raylib", .repo = "github.com/labelle-toolkit/labelle-raylib", .version = "0.4.0" },
 ```
 (With the default-flip, `.backend = .raylib` resolves here automatically.)
+
+Requires **Zig 0.17.1** from v0.4.0 on (raylib-zig 6.2.0, labelle-core 3.x). The Zig 0.16 line (v0.3.x) is kept on the `zig-0.16` branch.
 
 ## Layout
 - `src/` — the four backend modules (gfx/window/input/audio) + `slot_alloc.zig`

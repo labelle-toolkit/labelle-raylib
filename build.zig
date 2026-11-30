@@ -2,6 +2,30 @@ const std = @import("std");
 const builtin = @import("builtin");
 // SDL2 link + the one-line "SDL2 not found" failure (labelle-cli#471 S2).
 const sdl2_link = @import("sdl2_link.zig");
+// C header -> Zig bindings. Zig 0.17 removed `@cImport`; translate-c is the
+// `translate_c` package now (Aro-based), driven from the build graph.
+const Translator = @import("translate_c").Translator;
+
+/// `stb_truetype_c`: stb_truetype's declarations, imported by `src/gfx.zig`
+/// (the implementation is the `stb_truetype_impl.c` TU). This is what
+/// `@cImport(@cInclude("stb_truetype.h"))` did inside gfx.zig before Zig 0.17.
+/// Without `STB_TRUETYPE_IMPLEMENTATION` the header includes no libc header,
+/// so the translation needs no sysroot on any target (wasm included).
+fn addStbTruetypeBindings(
+    b: *std.Build,
+    mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) void {
+    const t: Translator = .init(b.dependency("translate_c", .{}), .{
+        .name = "stb_truetype_c",
+        .c_source_file = b.path("src/stb_truetype.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    t.addIncludePath(b.path("src"));
+    mod.addImport("stb_truetype_c", t.mod);
+}
 
 /// True when `t` is a native desktop OS (matches the shared source's comptime
 /// `is_desktop`): only there are the SDL `extern`s referenced and SDL must be
@@ -18,10 +42,18 @@ fn targetIsDesktop(t: std.Target) bool {
 /// macOS Homebrew SDL2 library path for a NATIVE macOS host build (Zig does
 /// not search Homebrew by default). Returns null when cross-compiling or on
 /// Linux/Windows (system search resolves SDL2). No include path is needed.
-fn sdlLibPath(target_os: std.Target.Os.Tag, host_os: std.Target.Os.Tag) ?[]const u8 {
+///
+/// The probe looks at the host at configure time. Zig 0.17 caches the
+/// configure result keyed on the `-D` options and the target only, and a
+/// declared file dependency fails the configure when the path is missing, so
+/// the probe poisons the configure cache instead (build() then runs on every
+/// `zig build`, as it did on 0.16). Nothing is probed, and nothing poisoned,
+/// off a native macOS build.
+fn sdlLibPath(b: *std.Build, target_os: std.Target.Os.Tag, host_os: std.Target.Os.Tag) ?[]const u8 {
     if (target_os != .macos or host_os != .macos) return null;
-    if (dirExists("/opt/homebrew/lib")) return "/opt/homebrew/lib";
-    if (dirExists("/usr/local/lib")) return "/usr/local/lib";
+    b.graph.poisonCache();
+    if (dirExists(b, "/opt/homebrew/lib")) return "/opt/homebrew/lib";
+    if (dirExists(b, "/usr/local/lib")) return "/usr/local/lib";
     return null;
 }
 
@@ -34,16 +66,33 @@ fn targetUsesCoreGamepad(t: std.Target) bool {
     return t.os.tag == .linux;
 }
 
-fn dirExists(path: []const u8) bool {
-    var threaded = std.Io.Threaded.init(std.heap.page_allocator, .{});
-    defer threaded.deinit();
-    const io = threaded.io();
-    std.Io.Dir.accessAbsolute(io, path, .{}) catch return false;
+fn dirExists(b: *std.Build, path: []const u8) bool {
+    std.Io.Dir.accessAbsolute(b.graph.io, path, .{}) catch return false;
     return true;
 }
 
+/// raylib `config.h` overrides (space-separated `-D` flags), shared by the
+/// target and host raylib instances. See the comment at the first use.
+const raylib_config: []const u8 = "-DSUPPORT_FILEFORMAT_OGG=0 -DSUPPORT_FILEFORMAT_MP3=0";
+
 /// Re-export raylib-zig's emsdk helpers so consumers (generated build.zig) can
 /// use emccStep / emrunStep for WASM builds without a direct raylib-zig dep.
+///
+/// raylib-zig 6.2.0 changed these helpers (they now live in raylib's own
+/// build.zig, without zemscripten), so callers written against 6.0.0 must
+/// follow:
+///   - `emccStep(b, raylib, wasm, opts) *Step` is now
+///     `emccStep(b, src_paths, compile_steps, opts) !*Step`: a slice of extra
+///     source LazyPaths, a slice of Compile steps (`&.{ raylib, wasm }`), and
+///     `EmccStepOptions` with required `out_file_name` and `install_dir` next
+///     to `optimize` / `flags` / `settings`;
+///   - `emrunStep(b, html_path, args)` takes a `LazyPath` and returns `!*Step`;
+///   - `emsdk.shell(raylib_dep)` is gone (`raylib_dep.path("src/shell.html")`);
+///   - `emccDefaultFlags` / `emccDefaultSettings` return raylib's own
+///     `EmccFlags` / `EmccSettings` (still `StringHashMap`s);
+///   - the helpers resolve emsdk with `b.dependencyLazy("emsdk", .{})` on the
+///     CALLER's builder, so the calling package must declare `emsdk` itself.
+/// `backend.hook.zig` (manifest v2) does not use them.
 pub const emsdk = @import("raylib-zig").emsdk;
 
 pub fn build(b: *std.Build) void {
@@ -80,10 +129,18 @@ pub fn build(b: *std.Build) void {
     // The residual gap is legacy path-based *OGG* file loading, which raudio can
     // no longer decode; the asset catalog still loads OGG via the shared decoder.
     // See the loader notes in `src/audio.zig`. (Review: coderabbitai, #393.)
+    //
+    // MP3 is disabled for the same reason as OGG, from labelle-audio 0.6.0 on:
+    // that release added MP3 decode, so `labelle-audio-decode` now compiles its
+    // own `dr_mp3` TU, and raudio's embedded copy defines the same 23 external
+    // `drmp3_*` symbols (`duplicate symbol definition: _drmp3_init_memory`, …,
+    // as soon as a game pulls `raudio.o`). labelle-audio 0.6.0 is also the
+    // first line that builds on Zig 0.17, so the two arrive together (the pin
+    // is v0.7.0).
     const raylib_dep = b.dependency("raylib-zig", .{
         .target = target,
         .optimize = optimize,
-        .config = @as([]const u8, "-DSUPPORT_FILEFORMAT_OGG=0"),
+        .config = raylib_config,
     });
 
     const raylib_mod = raylib_dep.module("raylib");
@@ -148,6 +205,7 @@ pub fn build(b: *std.Build) void {
     // single-header C lib — separate `_impl.c` translation unit
     // defines the implementation macro before including the header.
     gfx_mod.addCSourceFile(.{ .file = b.path("src/stb_truetype_impl.c"), .flags = &.{} });
+    addStbTruetypeBindings(b, gfx_mod, target, optimize);
 
     // When cross-compiling to wasm32-emscripten the C compile of
     // `stb_truetype_impl.c` cannot find `<stdlib.h>` because Zig does
@@ -156,9 +214,9 @@ pub fn build(b: *std.Build) void {
     // plumb the emsdk sysroot include path. Gated on `.emscripten`
     // so the desktop / mobile / iOS builds remain untouched.
     if (target.result.os.tag == .emscripten) {
-        if (b.lazyDependency("emsdk", .{})) |emsdk_dep| {
+        if (b.dependencyLazy("emsdk", .{})) |emsdk_dep| {
             gfx_mod.addSystemIncludePath(emsdk_dep.path("upstream/emscripten/cache/sysroot/include"));
-        }
+        } else |_| {}
     }
 
     // ── Input backend module ────────────────────────────────────────
@@ -177,13 +235,13 @@ pub fn build(b: *std.Build) void {
     // gates every SDL `extern` behind a comptime desktop check, so
     // Android/iOS/wasm builds reference no SDL symbols and must pull no SDL.
     // When opted out (`gamepad_enabled = false`) NO SDL is linked on any target.
-    // No `@cImport`/include path is needed (the source uses `extern fn`); only
+    // No C header/include path is needed (the source uses `extern fn`); only
     // the link + (on macOS Homebrew) the library path matters. raylib's render
     // backend does NOT itself link SDL, so this is the only SDL on the line.
     if (gamepad_enabled and targetIsDesktop(target.result) and !targetUsesCoreGamepad(target.result)) {
         input_mod.link_libc = true;
-        if (sdlLibPath(target.result.os.tag, builtin.target.os.tag)) |p| {
-            input_mod.addLibraryPath(.{ .cwd_relative = p });
+        if (sdlLibPath(b, target.result.os.tag, builtin.target.os.tag)) |p| {
+            input_mod.addLibraryPath(b.graph.cwdRelativePath(p));
         }
         // Windows: Zig has no default SDL2 search path for the MinGW
         // (`windows-gnu`) toolchain, so honor `LABELLE_SDL2_LIB` — the dir
@@ -280,7 +338,7 @@ pub fn build(b: *std.Build) void {
     const raylib_host_dep = b.dependency("raylib-zig", .{
         .target = host_target,
         .optimize = optimize,
-        .config = @as([]const u8, "-DSUPPORT_FILEFORMAT_OGG=0"),
+        .config = raylib_config,
     });
     const raylib_host_mod = raylib_host_dep.module("raylib");
     const raylib_host_artifact = raylib_host_dep.artifact("raylib");
@@ -309,6 +367,7 @@ pub fn build(b: *std.Build) void {
     gfx_host_mod.addImport("raylib", raylib_host_mod);
     gfx_host_mod.addIncludePath(b.path("src"));
     gfx_host_mod.addCSourceFile(.{ .file = b.path("src/stb_truetype_impl.c"), .flags = &.{} });
+    addStbTruetypeBindings(b, gfx_host_mod, host_target, optimize);
 
     // input.zig imports raylib + labelle-core, so its host-native test binary
     // links raylib's C artifact and the host frameworks. Both `test` and the
@@ -340,8 +399,8 @@ pub fn build(b: *std.Build) void {
     // Linux hosts (core route: libc only, for std.DynLib's dlopen).
     if (host_uses_sdl) {
         input_host_mod.link_libc = true;
-        if (sdlLibPath(host_target.result.os.tag, builtin.target.os.tag)) |p| {
-            input_host_mod.addLibraryPath(.{ .cwd_relative = p });
+        if (sdlLibPath(b, host_target.result.os.tag, builtin.target.os.tag)) |p| {
+            input_host_mod.addLibraryPath(b.graph.cwdRelativePath(p));
         }
         sdl2_link.link(b, input_host_mod, .{ .honor_env = host_target.result.os.tag == .windows and builtin.target.os.tag == .windows });
     } else if (gamepad_enabled and targetUsesCoreGamepad(host_target.result)) {

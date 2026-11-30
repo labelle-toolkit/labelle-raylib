@@ -31,8 +31,8 @@ const slot_alloc = @import("slot_alloc.zig");
 const MAX_SOUNDS = 256;
 const MAX_MUSIC = 32;
 
-var sounds: [MAX_SOUNDS]?rl.Sound = [_]?rl.Sound{null} ** MAX_SOUNDS;
-var music: [MAX_MUSIC]?rl.Music = [_]?rl.Music{null} ** MAX_MUSIC;
+var sounds: [MAX_SOUNDS]?rl.Sound = @splat(null);
+var music: [MAX_MUSIC]?rl.Music = @splat(null);
 var next_sound_id: u32 = 1;
 var next_music_id: u32 = 1;
 
@@ -56,17 +56,14 @@ fn ensureAudioDevice() void {
 /// module (see `build.zig`). WAV is unaffected and works here. A `.ogg` path
 /// will fail to decode and return `0` — load OGG through the asset catalog
 /// (`loadSoundFromMemory` / declared `.sound` resources), which decodes OGG via
-/// the shared decoder, not raudio.
+/// the shared decoder, not raudio. The same holds for `.mp3` (raudio's
+/// `dr_mp3` is disabled too: the shared decoder carries its own from
+/// labelle-audio 0.6.0 on).
 pub fn loadSound(path: [:0]const u8) u32 {
     ensureAudioDevice();
-    const snd = rl.loadSound(path);
-    // `snd.stream.buffer` is `*rAudioBuffer` (non-optional) in
-    // raylib-zig 5.6.0-dev, so a `== null` check fails to typecheck.
-    // The canonical raylib API for "did the load succeed?" is
-    // `IsSoundValid` (returns false when stream + sample data are
-    // uninitialised, which is what raylib's C code does on failure).
-    // Surfaced during labelle-assembler#112 review.
-    if (!rl.isSoundValid(snd)) return 0;
+    // raylib-zig's `loadSound` runs raylib's own "did the load succeed?"
+    // check (`IsSoundValid`) and returns `error.LoadSound` when it fails.
+    const snd = rl.loadSound(path) catch return 0;
     const id = slot_alloc.findFreeSlot(rl.Sound, &sounds, next_sound_id) orelse {
         rl.unloadSound(snd);
         return 0;
@@ -134,10 +131,8 @@ pub fn setSoundVolume(id: u32, volume: f32) void {
 /// a stream), so OGG background music on raylib is currently unsupported.
 pub fn loadMusic(path: [:0]const u8) u32 {
     ensureAudioDevice();
-    const mus = rl.loadMusicStream(path);
-    // See `loadSound` above: `mus.stream.buffer` is now non-optional
-    // in raylib-zig 5.6.0-dev. Use the canonical `IsMusicValid`.
-    if (!rl.isMusicValid(mus)) return 0;
+    // See `loadSound` above: `error.LoadMusic` is raylib's `IsMusicValid`.
+    const mus = rl.loadMusicStream(path) catch return 0;
     const id = slot_alloc.findFreeSlot(rl.Music, &music, next_music_id) orelse {
         rl.unloadMusicStream(mus);
         return 0;
@@ -271,7 +266,7 @@ pub const Sound = extern struct {
 /// references (same trick the engine's `SoundId` uses on the public
 /// side, hoisted here so callers that hold a `Sound` value across
 /// an unload + re-upload don't accidentally tear down the new sound).
-var sound_generations: [MAX_SOUNDS]u32 = [_]u32{0} ** MAX_SOUNDS;
+var sound_generations: [MAX_SOUNDS]u32 = @splat(0);
 
 /// Pure CPU decode — worker-thread safe. Forwards to the shared
 /// `labelle-audio-decode` module (issue #391):
@@ -383,7 +378,9 @@ test "decodeAudio rejects empty data" {
 test "decodeAudio rejects unknown file_type" {
     const fake = "anything";
     try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("flac", fake, testing.allocator));
-    try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("mp3", fake, testing.allocator));
+    // Not "mp3": whether the shared decoder handles it depends on the
+    // labelle-audio version (MP3 decode landed in 0.6.0).
+    try testing.expectError(error.AudioUnsupportedFormat, decodeAudio("aiff", fake, testing.allocator));
 }
 
 test "decodeAudio surfaces a parse error on garbage wav input" {

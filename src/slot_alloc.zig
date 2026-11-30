@@ -48,13 +48,13 @@ const testing = std.testing;
 // irrelevant to the behaviour under test.
 
 test "findFreeSlot: empty state hands out id 1" {
-    const slots = [_]?u32{null} ** 4;
+    const slots: [4]?u32 = @splat(null);
     try testing.expectEqual(@as(?u32, 1), findFreeSlot(u32, &slots, 1));
 }
 
 test "findFreeSlot: monotonic fast path (no recycled slots)" {
     // Two slots already live at 1 and 2, next_id=3. Should return 3.
-    var slots = [_]?u32{null} ** 4;
+    var slots: [4]?u32 = @splat(null);
     slots[1] = 100;
     slots[2] = 200;
     try testing.expectEqual(@as(?u32, 3), findFreeSlot(u32, &slots, 3));
@@ -63,14 +63,14 @@ test "findFreeSlot: monotonic fast path (no recycled slots)" {
 test "findFreeSlot: recycles the first freed slot before growing" {
     // Slot 1 is freed, slot 2 is live, next_id=3. Should return 1,
     // not 3 — recycling beats growing.
-    var slots = [_]?u32{null} ** 4;
+    var slots: [4]?u32 = @splat(null);
     slots[2] = 200;
     try testing.expectEqual(@as(?u32, 1), findFreeSlot(u32, &slots, 3));
 }
 
 test "findFreeSlot: recycles a freed middle slot" {
     // Slots 1, 3 live, slot 2 freed, next_id=4. Should return 2.
-    var slots = [_]?u32{null} ** 8;
+    var slots: [8]?u32 = @splat(null);
     slots[1] = 100;
     slots[3] = 300;
     try testing.expectEqual(@as(?u32, 2), findFreeSlot(u32, &slots, 4));
@@ -79,7 +79,7 @@ test "findFreeSlot: recycles a freed middle slot" {
 test "findFreeSlot: picks the lowest freed slot when multiple are free" {
     // Slots 2 and 4 freed, slots 1 and 3 live, next_id=5. Should
     // return 2 (lowest free index).
-    var slots = [_]?u32{null} ** 8;
+    var slots: [8]?u32 = @splat(null);
     slots[1] = 100;
     slots[3] = 300;
     try testing.expectEqual(@as(?u32, 2), findFreeSlot(u32, &slots, 5));
@@ -88,7 +88,7 @@ test "findFreeSlot: picks the lowest freed slot when multiple are free" {
 test "findFreeSlot: recycling at next_id-1 is treated as a free slot in range" {
     // Slot 3 is the most recent freed slot, 1 and 2 live, next_id=4.
     // Scan of [1, 4) finds 3 as free → return 3.
-    var slots = [_]?u32{null} ** 8;
+    var slots: [8]?u32 = @splat(null);
     slots[1] = 100;
     slots[2] = 200;
     try testing.expectEqual(@as(?u32, 3), findFreeSlot(u32, &slots, 4));
@@ -97,7 +97,7 @@ test "findFreeSlot: recycling at next_id-1 is treated as a free slot in range" {
 test "findFreeSlot: full high-water, room to grow" {
     // All slots in [1, next_id) are live, next_id=4, slots.len=8.
     // No recycled slot — grow to 4.
-    var slots = [_]?u32{null} ** 8;
+    var slots: [8]?u32 = @splat(null);
     slots[1] = 100;
     slots[2] = 200;
     slots[3] = 300;
@@ -106,7 +106,7 @@ test "findFreeSlot: full high-water, room to grow" {
 
 test "findFreeSlot: full high-water, capacity reached → null" {
     // All slots in [1, 4) live and next_id == slots.len → can't grow.
-    var slots = [_]?u32{null} ** 4;
+    var slots: [4]?u32 = @splat(null);
     slots[1] = 100;
     slots[2] = 200;
     slots[3] = 300;
@@ -124,7 +124,7 @@ test "findFreeSlot: regression lock for #11" {
     // The raylib backend used to burn 255 IDs after 255 load/unload
     // cycles because it only incremented next_sound_id. With slot
     // recycling, the same scenario repeatedly hands out id 1.
-    var slots = [_]?u32{null} ** 4;
+    var slots: [4]?u32 = @splat(null);
     var next_id: u32 = 1;
 
     // Load + unload, 10 times. With the old bug, next_id would

@@ -1,8 +1,8 @@
 .{
     .fingerprint = 0xdfc7f2c55f51dc45,
     .name = .labelle_raylib,
-    .version = "0.3.1",
-    .minimum_zig_version = "0.16.0",
+    .version = "0.4.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         // GamepadEvent / GamepadDescription contract consumed by
         // src/input.zig (pollGamepadEvents / describeGamepads), plus — on
@@ -11,9 +11,10 @@
         // which landed in v1.16.0; v1.15.0 was detection-only).
         // v1.22.0 (ecosystem-hardening #453) adds the `*_CONTRACT_VERSION`
         // consts the backend's `targets_*_contract` decls are matched against.
+        // v3.0.0 is the first core release for Zig 0.17.1.
         .@"labelle-core" = .{
-            .url = "https://github.com/labelle-toolkit/labelle-core/archive/refs/tags/v1.26.0.tar.gz",
-            .hash = "labelle_core-1.26.0-OauRcDwJBwDfNc5x2S_FBwPrTztNUb_8Ie4HSq8XUoAM",
+            .url = "https://github.com/labelle-toolkit/labelle-core/archive/refs/tags/v3.0.0.tar.gz",
+            .hash = "labelle_core-3.0.0-OauRcEe0BwC1BFH2V78iHixmFD8WIoyqWA_-DlkjsXIO",
         },
         // Shared windowless-SDL desktop gamepad source (core#28). In-tree
         // sub-package consumed by BOTH the raylib and sokol desktop backends
@@ -21,26 +22,35 @@
         // convention for a narrow shared dep that should not be a separate
         // repo. Routes desktop gamepad state/hotplug through one SDL copy.
         .labelle_sdl_gamepad = .{
-            .url = "https://github.com/labelle-toolkit/labelle-sdl-gamepad/archive/refs/tags/v0.1.0.tar.gz",
-            .hash = "labelle_sdl_gamepad-0.1.0-zOpuDcSwAABZaICKS4AEVvghHnZSNDyls-wzdnYc6cLQ",
+            .url = "https://github.com/labelle-toolkit/labelle-sdl-gamepad/archive/refs/tags/v0.2.0.tar.gz",
+            .hash = "labelle_sdl_gamepad-0.2.0-zOpuDYGyAABiBcOXYIlpLD4UO4zBZN7tokRxKKzziwgG",
         },
         .@"raylib-zig" = .{
-            .url = "git+https://github.com/raylib-zig/raylib-zig#f25c5173b4c40ef53c7ccf6d8d51ead0892f9f22",
-            .hash = "raylib_zig-6.0.0-KE8REDJ4BQBu7lKwYNt6R4j5ywPeS37zqW6zrtjCcRwH",
+            .url = "git+https://github.com/raylib-zig/raylib-zig#28bbe30112f605da918db00eff53a75ce1aa9180",
+            .hash = "raylib_zig-6.2.0-KE8RELGmBQDX1v1DqBN57pNxJ-b-MIa1S-M7NXT9Eplr",
         },
         // Shared multi-format CPU decoder (issue #391). The raylib backend
         // pulls ONLY the `labelle-audio-decode` module (pure-Zig WAV +
-        // stb_vorbis OGG) — it does NOT use labelle-audio's mixer (raylib drives
+        // stb_vorbis OGG + dr_mp3 MP3, the last from labelle-audio 0.6.0 on —
+        // which is why build.zig turns raudio's own MP3 decoder off) — it does
+        // NOT use labelle-audio's mixer (raylib drives
         // its own audio device), so the `wav.zig` two-module conflict the sokol
         // backend has to dodge does not arise here. Replaces this backend's own
         // dr_wav + stb_vorbis copies.
         .labelle_audio = .{
-            .url = "https://github.com/labelle-toolkit/labelle-audio/archive/refs/tags/v0.4.2.tar.gz",
-            .hash = "labelle_audio-0.4.2-QQRmYPTbBABcweqfq5lBsZsOS6Z4EnQ0qDXdESuITDrz",
+            .url = "https://github.com/labelle-toolkit/labelle-audio/archive/refs/tags/v0.7.0.tar.gz",
+            .hash = "labelle_audio-0.7.0-QQRmYELHCACiVWPzRkz1YHi_w9PKmMko3J6pHmUMXnzh",
         },
         .emsdk = .{
             .url = "git+https://github.com/emscripten-core/emsdk?ref=4.0.9#3bcf1dcd01f040f370e10fe673a092d9ed79ebb5",
             .hash = "N-V-__8AAJl1DwBezhYo_VE6f53mPVm00R-Fk28NPW7P14EQ",
+        },
+        // Zig 0.17 removed `@cImport`: build.zig translates stb_truetype.h
+        // (the font baker's declarations, `src/gfx.zig`) with this package.
+        // Same pin as labelle-bgfx and labelle-audio.
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c?ref=zig-0.17.x#cfac21f3199b2b02ce3fd7db652aa456421fe4ab",
+            .hash = "translate_c-2.0.2-Q_BUWvBNBwDnyehSiuAJmdFcMYHYGA-Jc3KiYdrV2Dqx",
         },
     },
     .paths = .{

@@ -81,15 +81,15 @@ const gamepad_disabled = !gamepad_enabled;
 // ── Keyboard ──────────────────────────────────────────────
 
 pub fn isKeyDown(key: u32) bool {
-    return rl.isKeyDown(@enumFromInt(key));
+    return rl.isKeyDown(@fromBackingInt(@intCast(key)));
 }
 
 pub fn isKeyPressed(key: u32) bool {
-    return rl.isKeyPressed(@enumFromInt(key));
+    return rl.isKeyPressed(@fromBackingInt(@intCast(key)));
 }
 
 pub fn isKeyReleased(key: u32) bool {
-    return rl.isKeyReleased(@enumFromInt(key));
+    return rl.isKeyReleased(@fromBackingInt(@intCast(key)));
 }
 
 // ── Mouse ─────────────────────────────────────────────────
@@ -103,15 +103,15 @@ pub fn getMouseY() f32 {
 }
 
 pub fn isMouseButtonDown(button: u32) bool {
-    return rl.isMouseButtonDown(@enumFromInt(button));
+    return rl.isMouseButtonDown(@fromBackingInt(@intCast(button)));
 }
 
 pub fn isMouseButtonPressed(button: u32) bool {
-    return rl.isMouseButtonPressed(@enumFromInt(button));
+    return rl.isMouseButtonPressed(@fromBackingInt(@intCast(button)));
 }
 
 pub fn isMouseButtonReleased(button: u32) bool {
-    return rl.isMouseButtonReleased(@enumFromInt(button));
+    return rl.isMouseButtonReleased(@fromBackingInt(@intCast(button)));
 }
 
 pub fn getMouseWheelMove() f32 {
@@ -152,21 +152,21 @@ pub fn isGamepadButtonDown(gamepad: u32, button: u32) bool {
     if (comptime gamepad_disabled) return false;
     if (comptime use_core_gamepad) return core.gamepad_source.Source.isButtonDown(gamepad, button);
     if (comptime use_sdl_gamepad) return sdl_gp.Source.isButtonDown(gamepad, button);
-    return rl.isGamepadButtonDown(@intCast(gamepad), @enumFromInt(button));
+    return rl.isGamepadButtonDown(@intCast(gamepad), @fromBackingInt(@intCast(button)));
 }
 
 pub fn isGamepadButtonPressed(gamepad: u32, button: u32) bool {
     if (comptime gamepad_disabled) return false;
     if (comptime use_core_gamepad) return core.gamepad_source.Source.isButtonPressed(gamepad, button);
     if (comptime use_sdl_gamepad) return sdl_gp.Source.isButtonPressed(gamepad, button);
-    return rl.isGamepadButtonPressed(@intCast(gamepad), @enumFromInt(button));
+    return rl.isGamepadButtonPressed(@intCast(gamepad), @fromBackingInt(@intCast(button)));
 }
 
 pub fn getGamepadAxisValue(gamepad: u32, axis: u32) f32 {
     if (comptime gamepad_disabled) return 0;
     if (comptime use_core_gamepad) return core.gamepad_source.Source.axisValue(gamepad, axis);
     if (comptime use_sdl_gamepad) return sdl_gp.Source.axisValue(gamepad, axis);
-    return rl.getGamepadAxisMovement(@intCast(gamepad), @enumFromInt(axis));
+    return rl.getGamepadAxisMovement(@intCast(gamepad), @fromBackingInt(@intCast(axis)));
 }
 
 /// Pump the desktop gamepad source once per frame: drains hotplug events and
@@ -206,7 +206,7 @@ pub fn deinitGamepad() void {
 // rl.isGamepadAvailable() each frame. We keep the previous availability
 // snapshot module-level and edge-detect connect/disconnect transitions.
 
-var prev_available: [MAX_GAMEPADS]bool = [_]bool{false} ** MAX_GAMEPADS;
+var prev_available: [MAX_GAMEPADS]bool = @splat(false);
 
 /// Best-guess vendor family from raylib's gamepad name string. raylib does
 /// not expose a stable GUID, so glyph selection has to lean on the name.
@@ -225,7 +225,7 @@ fn typeHintFromName(name: []const u8) core.gamepad.TypeHint {
 }
 
 fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {
-    return std.ascii.indexOfIgnoreCase(haystack, needle) != null;
+    return std.ascii.findIgnoreCase(haystack, needle) != null;
 }
 
 /// Null-safe gamepad name lookup. The raylib-zig wrapper `rl.getGamepadName`
