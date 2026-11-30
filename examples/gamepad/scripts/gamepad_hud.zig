@@ -120,10 +120,11 @@ fn drawPad(game: anytype, id: u32) void {
     var hdr_buf: [128]u8 = undefined;
     const name = pads.nameFor(id);
     const type_hint = pads.typeHintFor(id);
-    const header = std.fmt.bufPrintZ(
+    const header = std.mem.printSentinel(
         &hdr_buf,
         "Pad {d}: {s} [{s}]##pad{d}",
         .{ id, name, type_hint, id },
+        0,
     ) catch "Pad##?";
 
     if (!ig.igCollapsingHeader(header, ig.ImGuiTreeNodeFlags_DefaultOpen)) return;
