@@ -11,7 +11,7 @@ jobs:
     # Linux-only: raylib-zig transitively pulls hexops/xcode-frameworks via
     # git+https, which Zig's fetcher can't resolve on the macos runner.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,7 +40,7 @@ jobs:
     name: raylib desktop example generate + build
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - name: Checkout labelle-raylib
         uses: actions/checkout@v4
@@ -127,7 +127,7 @@ jobs:
     name: gamepad desktop example generate + build
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - name: Checkout labelle-raylib
         uses: actions/checkout@v4
@@ -211,7 +211,7 @@ jobs:
   sdl2-missing-windows:
     name: missing-SDL2 message (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
