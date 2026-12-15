@@ -172,7 +172,7 @@ pub fn build(b: *std.Build) void {
     const core_mod = core_dep.module("labelle-core");
 
     // Shared windowless-SDL desktop gamepad source (core#28). One copy lives
-    // in `backends/sdl_gamepad/`; both raylib and sokol desktop backends route
+    // in labelle-sdl-gamepad; the desktop render backends route
     // their gamepad state/hotplug through it so the Switch/8BitDo raw-HID
     // handshake GLFW can't decode is handled once. Imported under the
     // `sdl_gamepad` key by `input.zig`. We unify labelle-core onto it (it
@@ -218,8 +218,7 @@ pub fn build(b: *std.Build) void {
     // When cross-compiling to wasm32-emscripten the C compile of
     // `stb_truetype_impl.c` cannot find `<stdlib.h>` because Zig does
     // not ship libc headers for `wasm32-emscripten` — they live in
-    // emsdk's sysroot. Mirror what sokol-zig does for its `_clib` and
-    // plumb the emsdk sysroot include path. Gated on `.emscripten`
+    // emsdk's sysroot, so plumb the emsdk sysroot include path. Gated on `.emscripten`
     // so the desktop / mobile / iOS builds remain untouched.
     if (target.result.os.tag == .emscripten) {
         if (b.dependencyLazy("emsdk", .{})) |emsdk_dep| {

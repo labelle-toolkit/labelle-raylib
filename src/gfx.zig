@@ -14,9 +14,9 @@ const astc = @import("astc.zig");
 
 pub const Texture = struct { id: u32, width: i32, height: i32 };
 
-/// CPU-decoded image owned by the caller's allocator. See sokol's
-/// `DecodedImage` doc-comment for why this is defined per-backend
-/// instead of imported from labelle-gfx — same reasoning applies.
+/// CPU-decoded image owned by the caller's allocator. Defined per-backend
+/// instead of imported from labelle-gfx, like the other backends'
+/// `DecodedImage`.
 pub const DecodedImage = struct {
     pixels: []u8,
     width: u32,
@@ -119,7 +119,7 @@ pub fn drawLine(start_x: f32, start_y: f32, end_x: f32, end_y: f32, thickness: f
 pub fn drawTriangle(v1: Vector2, v2: Vector2, v3: Vector2, tint: Color) void {
     // raylib's DrawTriangle only fills vertices wound counter-clockwise in its
     // y-down screen space (signed cross < 0); a clockwise winding (cross > 0)
-    // renders nothing. sokol/wgpu are winding-agnostic, so normalize here by
+    // renders nothing. wgpu is winding-agnostic, so normalize here by
     // swapping v2/v3 when the input is clockwise — making the primitive
     // backend-consistent regardless of caller winding (e.g. the wgpu example's
     // decorative triangle + velocity arrowheads).
@@ -182,7 +182,7 @@ pub fn decodeImage(
         const w = std.mem.readInt(u32, data[lrgba_magic.len..][0..4], .little);
         const h = std.mem.readInt(u32, data[lrgba_magic.len + 4 ..][0..4], .little);
         if (w == 0 or h == 0) return error.LoadFailed;
-        // Checked arithmetic — see sokol gfx decodeImage for rationale.
+        // Checked arithmetic: a crafted header must not overflow w*h*4.
         const wh = std.math.mul(usize, @as(usize, w), @as(usize, h)) catch return error.LoadFailed;
         const pixels_len = std.math.mul(usize, wh, 4) catch return error.LoadFailed;
         const end = std.math.add(usize, lrgba_header_len, pixels_len) catch return error.LoadFailed;

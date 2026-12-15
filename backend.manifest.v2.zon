@@ -6,8 +6,8 @@
     // The assembler's `generate` auto-detects this file and drives the declarative
     // v2 codegen path; the v1 manifest is kept alongside for the legacy path.
     //
-    // raylib is a DESKTOP + WASM backend (no android/ios — sokol is the only mobile
-    // path). It exercises TWO v2 codegen paths:
+    // raylib is a DESKTOP + WASM backend (no android/ios — mobile builds use
+    // another backend, e.g. bgfx on Android). It exercises TWO v2 codegen paths:
     //   - DESKTOP: the fully-DECLARATIVE generic path. HOOKLESS on desktop: the
     //     raylib artifact is linked + a per-OS OpenGL switch (macOS `OpenGL`
     //     framework, Linux `GL`, Windows `opengl32`) — all pure declarative graph
