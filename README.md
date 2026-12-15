@@ -7,7 +7,7 @@ Loop-style. Desktop (raylib-zig) + WASM (emscripten). Desktop gamepad via the sh
 ## Use it
 ```zig
 .backend = .raylib,
-.backend_package = .{ .name = "raylib", .repo = "github.com/labelle-toolkit/labelle-raylib", .version = "0.4.1" },
+.backend_package = .{ .name = "raylib", .repo = "github.com/labelle-toolkit/labelle-raylib", .version = "0.4.2" },
 ```
 (With the default-flip, `.backend = .raylib` resolves here automatically.)
 
