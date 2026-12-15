@@ -2,9 +2,17 @@ const std = @import("std");
 const builtin = @import("builtin");
 // SDL2 link + the one-line "SDL2 not found" failure (labelle-cli#471 S2).
 const sdl2_link = @import("sdl2_link.zig");
+// Whether `LABELLE_SDL2_LIB` is honoured: Windows target + host, same arch.
+const sdl2_env = @import("sdl2_env.zig");
 // C header -> Zig bindings. Zig 0.17 removed `@cImport`; translate-c is the
 // `translate_c` package now (Aro-based), driven from the build graph.
 const Translator = @import("translate_c").Translator;
+
+/// Whether `LABELLE_SDL2_LIB` is honoured for `target`: a Windows target on
+/// a Windows host of the same CPU arch (see `sdl2_env.honoursEnv`).
+fn honorSdl2Env(target: std.Target) bool {
+    return sdl2_env.honoursEnv(sdl2_env.Platform.of(target), sdl2_env.Platform.of(builtin.target));
+}
 
 /// `stb_truetype_c`: stb_truetype's declarations, imported by `src/gfx.zig`
 /// (the implementation is the `stb_truetype_impl.c` TU). This is what
@@ -246,10 +254,11 @@ pub fn build(b: *std.Build) void {
         // Windows: Zig has no default SDL2 search path for the MinGW
         // (`windows-gnu`) toolchain, so honor `LABELLE_SDL2_LIB` — the dir
         // holding the import lib (`libSDL2.dll.a`) from the SDL2 MinGW devel
-        // package. `SDL2.dll` must be on PATH (or beside the exe) at runtime.
+        // package — on a Windows host of the same CPU arch only.
+        // `SDL2.dll` must be on PATH (or beside the exe) at runtime.
         // When SDL2 is missing there, the build fails with one line
         // (`sdl2_link.missing_message`) instead of a linker error.
-        sdl2_link.link(b, input_mod, .{ .honor_env = target.result.os.tag == .windows and builtin.target.os.tag == .windows });
+        sdl2_link.link(b, input_mod, .{ .honor_env = honorSdl2Env(target.result) });
     } else if (gamepad_enabled and targetUsesCoreGamepad(target.result)) {
         // Linux core route: no SDL, but core's udev source dlopens libudev at
         // runtime via std.DynLib, which needs real dlopen — link libc.
@@ -402,7 +411,7 @@ pub fn build(b: *std.Build) void {
         if (sdlLibPath(b, host_target.result.os.tag, builtin.target.os.tag)) |p| {
             input_host_mod.addLibraryPath(b.graph.cwdRelativePath(p));
         }
-        sdl2_link.link(b, input_host_mod, .{ .honor_env = host_target.result.os.tag == .windows and builtin.target.os.tag == .windows });
+        sdl2_link.link(b, input_host_mod, .{ .honor_env = honorSdl2Env(host_target.result) });
     } else if (gamepad_enabled and targetUsesCoreGamepad(host_target.result)) {
         input_host_mod.link_libc = true;
     }
@@ -473,10 +482,16 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
     test_step.dependOn(&b.addRunArtifact(sdl2_link_tests).step);
+    const sdl2_env_tests = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("sdl2_env.zig"),
+        .target = host_target,
+        .optimize = optimize,
+    }) });
+    test_step.dependOn(&b.addRunArtifact(sdl2_env_tests).step);
     sdl2_link.addCheckStep(
         b,
         target,
         gamepad_enabled and targetIsDesktop(target.result) and !targetUsesCoreGamepad(target.result),
-        .{ .honor_env = target.result.os.tag == .windows and builtin.target.os.tag == .windows },
+        .{ .honor_env = honorSdl2Env(target.result) },
     );
 }
