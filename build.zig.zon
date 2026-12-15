@@ -16,11 +16,8 @@
             .url = "https://github.com/labelle-toolkit/labelle-core/archive/refs/tags/v3.0.0.tar.gz",
             .hash = "labelle_core-3.0.0-OauRcEe0BwC1BFH2V78iHixmFD8WIoyqWA_-DlkjsXIO",
         },
-        // Shared windowless-SDL desktop gamepad source (core#28). In-tree
-        // sub-package consumed by BOTH the raylib and sokol desktop backends
-        // via a relative path — the toolkit's own-build.zig sub-package
-        // convention for a narrow shared dep that should not be a separate
-        // repo. Routes desktop gamepad state/hotplug through one SDL copy.
+        // Shared windowless-SDL desktop gamepad source (core#28), consumed
+        // by the desktop render backends (raylib, bgfx, wgpu). Routes desktop gamepad state/hotplug through one SDL copy.
         .labelle_sdl_gamepad = .{
             .url = "https://github.com/labelle-toolkit/labelle-sdl-gamepad/archive/refs/tags/v0.2.0.tar.gz",
             .hash = "labelle_sdl_gamepad-0.2.0-zOpuDYGyAABiBcOXYIlpLD4UO4zBZN7tokRxKKzziwgG",
@@ -34,8 +31,8 @@
         // stb_vorbis OGG + dr_mp3 MP3, the last from labelle-audio 0.6.0 on —
         // which is why build.zig turns raudio's own MP3 decoder off) — it does
         // NOT use labelle-audio's mixer (raylib drives
-        // its own audio device), so the `wav.zig` two-module conflict the sokol
-        // backend has to dodge does not arise here. Replaces this backend's own
+        // its own audio device), so the `wav.zig` two-module conflict a
+        // mixer-based backend has to dodge does not arise here. Replaces this backend's own
         // dr_wav + stb_vorbis copies.
         .labelle_audio = .{
             .url = "https://github.com/labelle-toolkit/labelle-audio/archive/refs/tags/v0.7.0.tar.gz",

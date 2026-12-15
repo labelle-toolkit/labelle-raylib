@@ -45,7 +45,7 @@
     //                              path still handles OGG.)
     // NOT declared:
     //   - `.raw_gui_adapter` — raylib ships no in-backend imgui adapter.
-    //   - `.android` / `.ios` — no mobile templates; sokol is the only mobile path.
+    //   - `.android` / `.ios` — no mobile templates; mobile builds use another backend.
     //   - `.surface_loss` — desktop/wasm only; no mobile GPU surface lifecycle.
     //   - `.headless` — raylib always creates a window (the true no-window path is
     //     the separate `null` backend).

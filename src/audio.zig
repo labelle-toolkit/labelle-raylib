@@ -234,11 +234,11 @@ pub fn setVolume(volume: f32) void {
 // catalog path correctly tears down the same slot a `playSound(id)`
 // from the legacy path would see.
 //
-// Divergence from the sokol blueprint: raylib's audio system (miniaudio
+// Divergence from mixer-based backends: raylib's audio system (miniaudio
 // internally) synchronizes `UnloadSound` against the playback thread for
 // us — calling `rl.unloadSound(snd)` is safe even while a voice is
 // active, and raylib drains any references before freeing. So the
-// sokol "mark unloaded, defer free to deinit" pattern is not required
+// "mark unloaded, defer free to deinit" pattern is not required
 // here. We keep the generation-tagged `Sound` handle so stale-handle
 // detection (catalog refcount drops to zero between two uploads of the
 // same slot) behaves identically across backends.
@@ -351,7 +351,7 @@ pub fn uploadSound(decoded: DecodedAudio) !Sound {
 /// stale handle (one whose slot has been recycled) is a no-op
 /// rather than tearing down the live sound that now lives there.
 ///
-/// Divergence from sokol: raylib's `UnloadSound` synchronizes against
+/// Unlike a mixer-based backend, raylib's `UnloadSound` synchronizes against
 /// the audio playback thread internally (miniaudio handles the drain),
 /// so we can free eagerly here instead of deferring to a shutdown walk.
 /// The slot is nulled so subsequent `uploadSound` calls can recycle
@@ -421,5 +421,4 @@ test "Sound has stable extern layout" {
 // `stb_vorbis.c` translation unit — so a test that linked BOTH that TU
 // and `libraylib.a`'s embedded `_stb_vorbis_*` symbols would risk
 // duplicate-symbol link errors. (The dr_wav copy is gone: WAV now decodes
-// in pure Zig.) The parallel sokol test exercises an equivalent guard at
-// the unit level without that linker constraint.
+// in pure Zig.)

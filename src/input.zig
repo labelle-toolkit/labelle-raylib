@@ -173,8 +173,7 @@ pub fn getGamepadAxisValue(gamepad: u32, axis: u32) f32 {
 /// refreshes the button-edge snapshot. No-op off desktop. The raylib desktop
 /// template calls this at the top of its frame loop (the raylib backend has
 /// no `newFrame` of its own — raylib's own gamepad state is pumped inside its
-/// window's event poll). Mirrors how the sokol backend calls the source's
-/// `update()` from its `newFrame`. On Linux this is the core udev/evdev
+/// window's event poll). On Linux this is the core udev/evdev
 /// source (hotplug pump internally throttled to ~1/s); elsewhere the SDL one.
 pub fn newFrame() void {
     if (comptime use_core_gamepad) return core.gamepad_source.Source.update();

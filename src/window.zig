@@ -36,8 +36,7 @@ pub fn shouldQuit() bool {
     return quit_requested or rl.windowShouldClose();
 }
 
-/// Query whether the window is currently fullscreen. Mirrors the sokol
-/// backend's `isFullscreen`.
+/// Query whether the window is currently fullscreen.
 pub fn isFullscreen() bool {
     return rl.isWindowFullscreen();
 }
@@ -119,8 +118,7 @@ pub fn drawText(text: [:0]const u8, x: i32, y: i32, font_size: i32, r: u8, g: u8
 ///   3. The Windows branch fell back to pid=0 in the temp name, so
 ///      two concurrent runs in the same cwd raced on the same file.
 ///
-/// Option 4 from the ticket — mirror sokol's
-/// `backends/sokol/src/screenshot/bmp.zig` pattern: grab the
+/// Option 4 from the ticket — grab the
 /// framebuffer via raylib, encode to PNG in memory via
 /// `ExportImageToMemory`, then write the bytes directly to the
 /// destination path with libc `fopen` / `fwrite` / `fclose`. No temp
